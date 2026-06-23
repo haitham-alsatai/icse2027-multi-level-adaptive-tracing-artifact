@@ -34,18 +34,15 @@ Read these documents before running new experiments:
 
 The benchmark core is designed for reusable policy evaluation. It intentionally does not redistribute raw upstream telemetry rows.
 
-## 4. Paper Figures And Source
+## 4. Manuscript And Figures
 
-The paper source and generated figures are in `paper/`. The figures are included in both PDF and PNG where available.
+The manuscript source, draft PDF, and paper figures are intentionally not
+included in this artifact repository while the paper is still under active
+revision. This repository focuses on the benchmark core, release candidate,
+schemas, tests, and reviewer documentation.
 
-```text
-paper/main.tex
-paper/refs.bib
-paper/figures/
-paper/current_draft.pdf
-```
-
-Compile the paper in Overleaf or a local LaTeX environment with IEEE conference support packages.
+After the manuscript stabilizes, the final citation or camera-ready link can be
+added without changing the benchmark-core package.
 
 ## 5. What This Artifact Does Not Claim
 

@@ -15,12 +15,12 @@ The artifact supports experiments on suspiciousness-triggered adaptive tracing, 
 
 ```text
 .
-├── paper/                 # Current paper source, bibliography, compiled draft, figures
-├── benchmark/             # MLAT-Bench benchmark-core source package
-├── release/               # Release-candidate zip/wheel and hash/checklist files
-├── docs/                  # Reviewer/reproduction/scope documentation
-├── ARTIFACT_APPENDIX.md   # Artifact appendix text for the paper/submission
-└── README.md
+|-- benchmark/             # MLAT-Bench benchmark-core source package
+|-- release/               # Release-candidate zip/wheel and hash/checklist files
+|-- docs/                  # Reviewer/reproduction/scope documentation
+|-- ARTIFACT_APPENDIX.md   # Artifact appendix text for the paper/submission
+|-- REPRODUCIBILITY.md     # Quick artifact-use guide
+`-- README.md
 ```
 
 ## Artifact Scope
@@ -69,16 +69,12 @@ python -m pytest tests
 
 The packaged release candidate is also available in `release/`.
 
-## Paper Source
+## Manuscript Source
 
-The current paper source is in `paper/`:
-
-- `paper/main.tex`
-- `paper/refs.bib`
-- `paper/figures/`
-- `paper/current_draft.pdf`
-
-The source still contains revision-color macros from the current writing stage. Remove or neutralize those macros before camera-ready submission.
+The manuscript source and draft PDF are intentionally **not** included in this
+repository at this stage because the paper is still under active revision. This
+repository is the artifact/benchmark repository. A final paper reference or
+camera-ready citation can be added after the manuscript stabilizes.
 
 ## Important Limitations
 

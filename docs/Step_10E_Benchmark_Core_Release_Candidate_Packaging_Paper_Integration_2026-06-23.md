@@ -37,13 +37,9 @@ Included files:
 
 ## Paper Integration
 
-The paper source was updated here:
-
-`D:\Literature_Review_Reseach_progress_next_chat\ICSE_2027_Workstream_B\2026-06-15\Step_8D_First_Paper_Draft\Compiled\main.tex`
-
-A backup was created here:
-
-`D:\Literature_Review_Reseach_progress_next_chat\ICSE_2027_Workstream_B\2026-06-15\Step_8D_First_Paper_Draft\Compiled_Backup_Before_Step10E_2026-06-23`
+The working manuscript was updated outside this artifact repository. The paper
+source and draft PDF are intentionally not included here because the manuscript
+is still under active revision.
 
 All paper additions are blue via `\benchrev{...}`.
 
@@ -80,4 +76,3 @@ Next should be a paper/artifact consistency pass:
 3. decide whether to keep blue markup for supervisor review or remove color before submission;
 4. upload the artifact release candidate to the chosen anonymous review repository;
 5. add the final artifact URL once available.
-
