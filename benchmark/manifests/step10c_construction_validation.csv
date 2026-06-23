@@ -1,0 +1,14 @@
+check,status,details
+required_public_files,pass,missing=[]
+submission_schema_json,pass,MLAT-Bench policy submission
+no_absolute_paths_in_public_files,pass,offenders=[]
+gaia_microservice_v1_feature_schema,pass,rows=259528; entities=6
+gaia_microservice_v1_split_integrity,pass,canonical=882; rows=2646
+gaia_microservice_v1_three_rotations,pass,"[0, 1, 2]"
+aiops_multimodal_v1_feature_schema,pass,rows=70183; entities=10
+aiops_multimodal_v1_split_integrity,pass,canonical=161; rows=483
+aiops_multimodal_v1_three_rotations,pass,"[0, 1, 2]"
+smoke_tracks,pass,rows=13
+smoke_level_metrics_separated,pass,L2/L3/L4
+smoke_cost_metrics_present,pass,primary cost present
+private_rows_excluded_from_release_manifest,pass,[]

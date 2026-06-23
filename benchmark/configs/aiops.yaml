@@ -1,0 +1,42 @@
+track_id: aiops_multimodal_v1
+schema_version: "0.1.0"
+entity: normalized_service_component
+decision_interval_seconds: 60
+release_mode: regenerable
+source:
+  repository: https://github.com/bbyldebb/Aiops-Dataset
+  observed_commit: 788264b2d312441b450b1562db1f2efe3c41401e
+  local_archive_sha256: d15b67f4c9d8837d4b3b55a7499b5d19ee96443f5905994a07203567e42f421f
+  redistribution: blocked_no_upstream_license
+profiles:
+  primary: strict_causal_v1
+  compatibility: paper_legacy_v1
+early_deadline_seconds: 60
+incident_window_seconds: 300
+incident_window_semantics: evaluation_policy_not_source_duration
+incident_natural_key: [injection_timestamp_utc, normalized_component_id, failure_type]
+deduplicate_before_split: true
+split_rotations: [0, 1, 2]
+levels:
+  1:
+    fields: [mrt, rr, sr, count]
+    meaning: service_metrics
+  2:
+    fields: [log_count, trace_count, trace_error_count]
+    optional_sensitivity_fields: [abnormal_log_count]
+    meaning: lightweight_log_trace_metadata
+  3:
+    fields: [trace_duration_mean, trace_duration_max]
+    meaning: targeted_trace_duration_diagnostics
+  4:
+    fields: []
+    meaning: bounded_broad_multimodal_aggregate_capture_approximation
+transition:
+  multi_level_max_upward_step: 1
+  action_effect_delay_units: 1
+  reset_on_gap: true
+fitting:
+  allow_full_timeline_statistics: false
+  allowed: [train_only, causal_past_only]
+excluded_redundant_fields: [operation_span_count]
+

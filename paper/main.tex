@@ -1,0 +1,869 @@
+\documentclass[conference]{IEEEtran}
+
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+
+\usepackage{tikz}
+
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,nameinlink,noabbrev]{cleveref}
+
+\definecolor{amber}{RGB}{230,160,20}
+\definecolor{lvlteal}{RGB}{209,236,224}
+\definecolor{lvlamber}{RGB}{254,236,178}
+\definecolor{lvlorange}{RGB}{253,215,195}
+\definecolor{lvlpurple}{RGB}{225,220,245}
+\definecolor{bteal}{RGB}{40,140,100}
+\definecolor{bamber}{RGB}{180,130,10}
+\definecolor{borange}{RGB}{190,90,50}
+\definecolor{bpurple}{RGB}{100,80,180}
+
+\definecolor{lvlteal}{RGB}{209,236,224}
+\definecolor{lvlpurple}{RGB}{225,220,245}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\rev}[1]{{\color{red}#1}}
+\newcommand{\benchrev}[1]{{\color{blue}#1}}
+
+\begin{document}
+
+\title{Escalate, But How Far? Multi-Level Adaptive Tracing Under Suspicion-Cost Tradeoffs}
+
+\author{
+\IEEEauthorblockN{Anonymous Authors}
+\IEEEauthorblockA{Anonymous Institution}
+}
+
+\maketitle
+
+\begin{abstract}
+\rev{Microservice, AIOps, and agentic systems increasingly rely on tracing and multimodal telemetry for diagnosis, but continuously collecting rich telemetry is expensive. Existing adaptive tracing work often evaluates escalation as a binary decision: remain in a minimal always-on state, then switch to rich or full tracing when suspiciousness is detected. This binary view hides an important control problem. In practice, telemetry can escalate gradually: from cheap always-on signals, to light suspicious metadata, to targeted diagnostic evidence, and only then to bounded broad capture. This paper studies \emph{level-aware adaptive tracing}: an evaluation formulation that asks how early evidence and telemetry cost change when escalation depth is made explicit. We evaluate binary, multi-level, and modality-aware policies on GAIA and Aiops-Dataset using level-specific early-hit, missed-case, clean-burden, matched-comparison, Pareto-frontier, and cost-sensitivity analyses. GAIA shows that multi-level Pareto control can preserve earlier low-level suspicious evidence and reduce high-cost Level 4 capture, including a matched-budget comparison where Level 4 early-hit is unchanged but Level $\geq$2 early-hit increases. Aiops-Dataset provides complementary evidence: gradual escalation sharply reduces broad multimodal capture cost, but sacrifices early evidence relative to stronger binary escalation. Supporting host-level, agentic, and modern-method analyses are kept deliberately bounded.} \benchrev{To support reuse, we package the evaluation task as MLAT-Bench, a benchmark core over GAIA and Aiops-derived decision streams with common level mappings, split rules, policy interfaces, cost profiles, and comparison tools.} \rev{Overall, the contribution is not that multi-level tracing universally beats binary tracing; it is that level-aware evaluation exposes the effectiveness-cost tradeoffs that binary adaptive tracing hides.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+adaptive tracing, observability, microservices, AIOps, telemetry, fault diagnosis
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Modern software systems increasingly rely on traces, logs, metrics, and agent execution spans to diagnose failures. Distributed tracing systems such as Dapper and X-Trace made request execution observable across services, while modern observability practice combines traces with metrics and logs to understand failures in microservice systems~\cite{dapper2010,xtrace2007,parker2020distributed,li2022observabilitysurvey,soldani2021survey}. Rich telemetry is valuable because it preserves causal and contextual evidence, but continuously collecting it is expensive. Operators therefore face a recurring control problem: collect too little telemetry and the evidence needed for diagnosis may be lost; collect too much and the system pays unnecessary storage, processing, bandwidth, and operational cost~\cite{sifter2019,hindsight2023,tracemesh2024,mint2025}.
+
+Adaptive tracing and sampling are natural responses to this tension. Prior systems and studies reduce trace volume through filtering, sampling, retrospective retention, or adaptive instrumentation~\cite{kouame2015filtering,khan2023adaptive,daoud2017sampling,nourollahi2025thesis,haghshenas2025thesis,haghshenas2024reduction}. A common operational framing is binary: keep minimal always-on telemetry during normal operation, then escalate to richer or full tracing once the system appears suspicious. This framing is attractive because it is simple. However, it is too coarse for the way real observability systems are operated. Suspicion is not binary, and telemetry cost is not binary either. A system may first increase sampling, then collect lightweight log or trace metadata, then focus richer diagnostic evidence on a suspicious service, host, request path, or agent component, and only later enable bounded broad capture.
+
+This paper studies that missing middle. We formulate \emph{multi-level adaptive tracing}: a level-aware escalation problem that asks not only whether to collect richer telemetry, but how far to escalate under suspicion and cost. This question is distinct from root-cause analysis work that assumes telemetry is already available and then ranks likely causes using traces, metrics, logs, or multimodal representations~\cite{pham2025rcaeval,pham2024root,tracecontrast2024,eadro2023,pham2024baro,mrca2024,medicine2024,chase2024}. We distinguish four telemetry levels: Level 1 minimal always-on telemetry, Level 2 light suspicious mode, Level 3 targeted diagnostic tracing, and Level 4 bounded broad capture. This reframing changes the evaluation problem. A single early-hit score is no longer enough: reaching Level 2 early is not the same as collecting Level 4 evidence early. Likewise, reducing Level 4 capture may simply move burden into intermediate levels.
+
+\rev{We evaluate this formulation on two primary settings using many-policy frontiers, matched comparisons, ablations, and cost-weight sensitivity. GAIA provides a distributed microservice setting in which multi-level control reaches low-cost suspicious escalation earlier and reduces Level 4 service-minutes, but lowers early diagnostic and full-capture coverage. A matched-budget comparison is more favorable: at the same Level 4 budget and Level $\geq$4 early-hit as a cost-aware binary comparator, GAIA multi-level Pareto raises Level $\geq$2 early-hit by 0.542 on average. Aiops-Dataset provides a service-level multimodal setting in which multi-level policies sharply reduce broad multimodal capture cost, but sacrifice early evidence relative to binary high-sensitivity escalation. These two results deliberately do not tell the same story. Together, they show that adaptive tracing is best understood as a context-specific effectiveness-cost frontier rather than as a search for one universally best trigger.}
+
+\rev{We also use three bounded supporting analyses to scope the result without making them the empirical center of the paper. A host-level KPI use-case shows that high-sensitivity host triggering can be effective but expensive, complementing work on multi-level and multi-scale trace analysis~\cite{jivan2017survey,gelle2021combining,rezazadeh2020lock}. An AgentTelemetry use-case shows that richer agent-specific spans expose planning, reasoning, and memory signals missed by generic telemetry, aligning with emerging work on LLM-agent observability and trajectory diagnosis~\cite{otel,agentops,agentrx,langsmith,langfuse,openllmetry}. A bounded modern-method suite shows that learned sequence/reconstruction methods add useful lower-cost frontier points but do not remove the need for explicit escalation control.}
+
+\textbf{Central claim.} \rev{Binary adaptive tracing hides important tradeoffs. A level-aware evaluation shows how early evidence, diagnostic coverage, broad capture, and clean-period cost change when telemetry escalates gradually.}
+
+\textbf{Research questions.} We organize the study around five questions:
+\begin{itemize}
+    \item \textbf{RQ1:} \rev{In a distributed microservice setting, what operating points appear when binary and multi-level policies are compared on a level-aware effectiveness-cost frontier?}
+    \item \textbf{RQ2:} \rev{In a service-level multimodal AIOps setting, does gradual escalation produce similar or different effectiveness-cost tradeoffs?}
+    \item \textbf{RQ3:} \rev{Under fair matched comparisons, Level 3 ablations, and cost-weight sensitivity, which tradeoffs remain?}
+    \item \textbf{RQ4:} \rev{How far does the sensitivity-cost pattern extend to host-level and agentic telemetry settings?}
+    \item \textbf{RQ5:} \rev{Do richer telemetry conditions or modern learned triggers remove the need for explicit escalation-depth control?}
+\end{itemize}
+
+\textbf{Contributions.}
+\begin{itemize}
+    \item \rev{We formulate adaptive tracing as a four-level escalation problem that separates minimal monitoring, suspicious mode, targeted diagnostic tracing, and bounded broad capture.}
+    \item \rev{We introduce level-specific evaluation metrics that distinguish Level $\geq$2 suspicious escalation, Level $\geq$3 diagnostic escalation, and Level $\geq$4 broad capture.}
+    \item \rev{We evaluate binary, multi-level, and modality-aware policies on GAIA and Aiops-Dataset using Pareto frontiers, matched comparisons, Level 3 ablations, and cost-weight sensitivity.}
+    \item \rev{We use host, agentic, and modern-method evidence only as bounded support, clarifying where the escalation-depth question extends without distracting from the two primary evaluations.}
+    \item \benchrev{We package the task as MLAT-Bench, a reusable benchmark core for evaluating multi-level adaptive tracing policies over GAIA and Aiops-derived decision streams.}
+\end{itemize}
+
+\section{Background and Motivation}
+
+\subsection{The Observability Cost Tension}
+
+Microservice and cloud systems are difficult to diagnose because failures often propagate across services, hosts, queues, databases, and external dependencies. Distributed traces can connect requests across components, logs can preserve application-level context, and metrics can expose system pressure over time. The diagnostic value of these modalities is precisely why observability platforms are widely used.
+
+The cost problem is equally central. Full tracing and broad multimodal telemetry can create high storage volume, processing overhead, network cost, indexing cost, and operator burden. Static sampling or fixed retention policies reduce cost, but they can discard rare or abnormal evidence. The resulting design problem is not only how to diagnose from telemetry, but how to decide which telemetry should exist at the moment a failure begins to unfold.
+
+\subsection{Why Binary Escalation Is Too Coarse}
+
+Suspiciousness-triggered tracing addresses this problem by collecting minimal signals continuously and escalating when those signals become abnormal. A binary controller has two states: minimal telemetry and rich/full telemetry. This is easy to evaluate, but it hides important operational choices. A weak suspicion signal may justify collecting lightweight metadata, but not a full capture window. A stronger signal may justify targeted tracing for a suspicious service or component. Only high-confidence suspicion may justify broad capture.
+
+The binary abstraction can therefore create two kinds of error. If the threshold is too conservative, the system misses early evidence. If it is too sensitive, the system triggers expensive capture during clean periods. Multi-level escalation provides a richer control surface: policies can spend small amounts of telemetry budget early, reserve expensive capture for stronger evidence, and expose where cost is being shifted.
+
+\subsection{Running Example}
+
+Consider a checkout service in a microservice application. Under normal operation, the observability system may keep only Level 1 signals: request count, latency summaries, error counts, and basic service health. A sudden latency increase is suspicious, but not every latency spike justifies broad tracing across the whole application. A binary controller must choose between doing nothing and enabling rich capture. If it waits, the first failing requests may pass without enough evidence. If it escalates immediately, it may collect expensive telemetry for benign load variation.
+
+A multi-level controller separates these choices. The first suspicious latency signal can enter Level 2 by increasing sampling or collecting lightweight log/trace metadata for the affected service-minute. If the suspiciousness persists or the metadata points to an abnormal dependency path, Level 3 can collect targeted diagnostic evidence for the checkout service and its immediate request path. Only if the evidence becomes strong enough does Level 4 enable a bounded broad capture window. The same idea applies to host telemetry and agentic execution: pressure signals, repeated tool failures, or abnormal agent planning may justify intermediate evidence before full capture.
+
+This example also shows why evaluation must be level-specific. If the controller enters Level 2 before the fault becomes severe, it has detected early suspicion. But if diagnosis requires Level 3 or Level 4 evidence, early Level 2 alone may not be enough. Conversely, a binary controller that jumps directly to Level 4 can have strong full-capture coverage, but at high clean-period cost. The paper's metrics are designed to keep these outcomes separate.
+
+\subsection{From Diagnosis-Aware Allocation To Escalation Control}
+
+This work builds on the broader idea that observability is a resource-allocation problem. Diagnosis methods often assume the relevant telemetry has already been collected, while sampling and compression methods often reduce telemetry volume without evaluating whether diagnostic evidence remains available. Multi-level adaptive tracing connects these concerns earlier in the pipeline: before diagnosis, the system must decide how much evidence to collect as suspicion evolves.
+
+The key methodological consequence is that effectiveness must be measured per escalation level. Early Level 2 escalation means the system noticed suspiciousness, but it may not yet have collected enough evidence for diagnosis. Early Level 4 escalation means richer evidence was captured, but at higher cost. Treating both as one ``early hit'' would obscure the actual tradeoff.
+
+\section{Multi-Level Adaptive Tracing}
+
+\Cref{fig:framework} defines the four-level framing, and \cref{tab:levels} summarizes the role of each telemetry level. The levels represent increasing evidence richness and expected telemetry cost. They are an evaluation abstraction over available dataset artifacts, not a claim that the evaluated systems already implement an online four-level controller.
+
+\begin{figure*}[!htb]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm,
+  every node/.style={font=\small},
+  level/.style={
+    draw, rounded corners=6pt, align=center,
+    inner sep=8pt,
+    minimum width=0.175\textwidth,
+    minimum height=24mm,
+    line width=0.4pt
+  },
+  l1/.style={level, fill=lvlteal,   draw=bteal},
+  l2/.style={level, fill=lvlamber,  draw=bamber},
+  l3/.style={level, fill=lvlorange, draw=borange},
+  l4/.style={level, fill=lvlpurple, draw=bpurple},
+  arr/.style={-{Latex[length=2mm]}, thick, color=black!40},
+  deesc/.style={-{Latex[length=2mm]}, thick, color=black!25},
+]
+
+\node[l1] (l1) {%
+  \textbf{L1}\\[3pt]%
+  \textbf{Minimal}\\[-1pt]%
+  \textbf{always-on}\\[4pt]%
+  \textit{metrics/events}};
+
+\node[l2, right=of l1] (l2) {%
+  \textbf{L2}\\[3pt]%
+  \textbf{Light}\\[-1pt]%
+  \textbf{suspicious}\\[4pt]%
+  \textit{metadata/counts}};
+
+\node[l3, right=of l2] (l3) {%
+  \textbf{L3}\\[3pt]%
+  \textbf{Targeted}\\[-1pt]%
+  \textbf{diagnostic}\\[4pt]%
+  \textit{scoped traces}};
+
+\node[l4, right=of l3] (l4) {%
+  \textbf{L4}\\[3pt]%
+  \textbf{Bounded}\\[-1pt]%
+  \textbf{broad capture}\\[4pt]%
+  \textit{rich window}};
+
+%% Forward arrows between boxes
+\draw[arr] (l1) -- (l2);
+\draw[arr] (l2) -- (l3);
+\draw[arr] (l3) -- (l4);
+
+%% Top arrow: increasing suspicion and expected cost
+\draw[arr, color=black!50]
+  ([yshift=6mm]l1.north west) -- ([yshift=6mm]l4.north east)
+  node[midway, above=2pt, font=\footnotesize, color=black!65]
+  {increasing suspicion and expected cost};
+
+%% Bottom arrow: de-escalation
+\draw[deesc]
+  ([yshift=-6mm]l4.south east) -- ([yshift=-6mm]l1.south west)
+  node[midway, below=2pt, font=\footnotesize, color=black!50]
+  {bounded windows and de-escalation};
+
+%% Disclaimer
+\node[below=12mm of l2, anchor=north,
+      font=\footnotesize\itshape,
+      text=borange,
+      text width=0.74\textwidth,
+      align=center]
+  {Level mappings are retrospective evaluation approximations,
+   not a deployed online controller.};
+
+\end{tikzpicture}
+\caption{Multi-level adaptive tracing reframes escalation as a sequence of
+telemetry levels with increasing evidence richness and expected cost.}
+\label{fig:framework}
+\end{figure*}
+
+\begin{table}[!htbp]
+\centering
+\caption{Telemetry levels used by the multi-level adaptive tracing formulation.}
+\label{tab:levels}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{c>{\raggedright\arraybackslash}p{0.25\linewidth}X}
+\toprule
+Level & Role & Example evidence or action \\
+\midrule
+L1 & Minimal always-on telemetry & Cheap metrics, lightweight events, basic span or agent/tool status. \\
+L2 & Light suspicious mode & Selected counts, metadata, higher sampling, lightweight log/trace summaries. \\
+L3 & Targeted diagnostic tracing & Richer evidence scoped to a suspicious service, component, host, request path, or agent subsystem. \\
+L4 & Bounded broad capture & High-cost rich telemetry window or broad multimodal aggregate capture under strong suspicion. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Telemetry Levels}
+
+Level 1 is minimal always-on telemetry. It contains cheap signals that can be collected continuously, such as coarse service metrics, node KPIs, lightweight events, or basic span status.
+
+Level 2 is light suspicious mode. It represents a first escalation step when Level 1 signals become suspicious. Level 2 evidence may include selected counts, metadata, higher sampling, or lightweight log/trace summaries.
+
+Level 3 is targeted diagnostic tracing. It collects richer evidence, but only for the suspicious context: for example, a service, component, request path, host, or agent subsystem.
+
+Level 4 is bounded broad capture. It represents the most expensive evaluated telemetry level, such as broad trace/log capture or broad multimodal aggregate capture over a bounded window. In this paper, Level 4 is dataset-specific. In Aiops, it is a bounded broad multimodal aggregate capture approximation, not literal full production telemetry.
+
+\subsection{Policies}
+
+We compare two policy families. A \emph{binary} policy jumps from Level 1 directly to Level 4 when its trigger fires. This is the minimal-to-full baseline implied by many simple adaptive tracing designs. A \emph{multi-level} policy can enter Level 2 first, then escalate to Level 3 or Level 4 depending on stronger evidence and cost constraints.
+
+Within each family, policies are selected under sensitivity-cost objectives. The main paper-facing comparator is a binary global Pareto policy. The main multi-level policy is a multi-level Pareto policy; in Aiops we also report a modality-aware multi-level policy because the setting exposes distinct metric, log, and trace aggregate evidence.
+
+\subsection{Policy Selection and Cost Model}
+
+The policy-selection problem has two dimensions: \emph{when} to escalate and \emph{how far} to escalate. Binary policies only solve the first dimension. Once their trigger fires, the resulting action is fixed: enter Level 4. Multi-level policies solve both dimensions. A weak suspiciousness signal may enter Level 2, stronger or more persistent evidence may enter Level 3, and only high-confidence evidence should enter Level 4.
+
+We select policies using Pareto-style sensitivity-cost objectives rather than a single fixed threshold. This is important because a policy that maximizes early-hit alone can collapse into near-always-on capture, while a policy that minimizes cost alone can miss the incident evidence that adaptive tracing is supposed to preserve. The Pareto view keeps policies that are not dominated simultaneously in early evidence and cost. The selected policy is therefore not presented as universally optimal; it is a representative operating point on the frontier.
+
+The weighted excess cost model assigns increasing cost to higher levels. The exact units are dataset-specific because the available artifacts differ: GAIA uses service-minutes, while Aiops uses component-minutes and multimodal aggregate capture. This means that the absolute cost values should not be compared directly across datasets. Instead, the paper compares policies within each dataset and then interprets the shape of the resulting frontier. This choice is deliberate. It avoids pretending that a trace span, a log row, a service-minute, and an agent span all have one universal cost, while still allowing us to ask whether a policy shifts burden toward cheaper or more expensive telemetry levels.
+
+Clean burden is equally important. A policy that captures every fault early but also triggers heavily during clean periods may be operationally unattractive. We therefore track clean triggers, clean Level 4 time, and clean weighted cost where the artifacts support them. This is one reason the paper treats mixed results as useful: they reveal where sensitivity is being purchased by clean-period cost.
+
+\subsection{Metrics}
+
+Let a fault case have onset time $t_f$ and let $t_k$ be the first time the policy reaches level $k$ or above. For each threshold $k \in \{2,3,4\}$, we compute a level-specific early-hit indicator:
+
+\[
+E_k =
+\begin{cases}
+1, & \text{if } t_k \leq t_f + \Delta,\\
+0, & \text{otherwise.}
+\end{cases}
+\]
+
+Here, $\Delta$ is the dataset-specific early window used by the evaluation. We report Level $\geq$2, Level $\geq$3, and Level $\geq$4 early-hit separately. For binary policies, these values are identical because the policy jumps directly to Level 4. For multi-level policies, they may differ substantially.
+
+We also report hit rate, missed cases, Level 4 burden, clean burden, and weighted excess cost. Level 4 burden is measured in service-minutes for GAIA and component-minutes for Aiops. Weighted excess cost assigns increasing cost to higher levels and is used as a proxy for the relative expense of escalating telemetry. These are proxy costs, not measured runtime overhead.
+
+\subsection{Evaluation Principle}
+
+The central evaluation question is not whether multi-level escalation wins on every metric. Instead, the question is how it changes the frontier between early evidence and telemetry cost. A useful multi-level policy may reduce Level 4 burden while increasing Level 2 or Level 3 burden. Conversely, a binary policy may achieve stronger early full-capture coverage at much higher cost. The paper therefore treats positive, negative, and mixed results as evidence about the control surface.
+
+
+\begin{figure*}[!htbp]
+\centering
+\begin{tikzpicture}[
+    font=\small,
+    box/.style={
+        draw,
+        rounded corners=1.5pt,
+        line width=0.6pt,
+        align=left,
+        inner sep=6pt,
+        text width=0.30\textwidth
+    },
+    supportbox/.style={
+        draw,
+        rounded corners=1.5pt,
+        line width=0.6pt,
+        align=left,
+        inner sep=6pt,
+        text width=0.25\textwidth
+    },
+    group/.style={
+        draw,
+        dashed,
+        rounded corners=2pt,
+        inner sep=8pt
+    },
+    arrow/.style={
+        -{Latex[length=2.5mm]},
+        line width=0.6pt
+    }
+]
+
+% Supporting evidence, used as the visual center
+\node[supportbox, fill=red!12] (agent) {
+    \textbf{AgentTelemetry}\\
+    Telemetry visibility.\\
+    Generic vs full-capture spans; onset sensitivity.
+};
+
+\node[supportbox, fill=yellow!18, left=0.55cm of agent] (host) {
+    \textbf{Host KPI}\\
+    Host KPI telemetry.\\
+    Sensitivity-cost tradeoff; not eBPF/syscall tracing.
+};
+
+\node[supportbox, fill=purple!12, right=0.55cm of agent] (modern) {
+    \textbf{Modern methods}\\
+    LSTM best modern candidate.\\
+    Context evidence, not a winning detector.
+};
+
+% Primary evidence, separated and centered above the supporting evidence
+\node[box, fill=blue!10, above=1.35cm of agent, xshift=-0.19\textwidth] (gaia) {
+    \textbf{GAIA}\\
+    Distributed microservice setting.\\
+    Earlier low-level suspicion and lower Level~4 burden.
+};
+
+\node[box, fill=green!10, above=1.35cm of agent, xshift=0.19\textwidth] (aiops) {
+    \textbf{Aiops-Dataset}\\
+    Service-level multimodal setting.\\
+    Large broad-capture cost reduction with early-hit loss.
+};
+
+% Claim
+\node[
+    draw,
+    rounded corners=2pt,
+    line width=0.8pt,
+    fill=gray!10,
+    align=center,
+    inner sep=7pt,
+    text width=0.78\textwidth,
+    below=1.35cm of agent
+] (claim) {
+    \textbf{Central claim:}\\
+    adaptive tracing should choose escalation depth under
+    context-specific suspicion-cost tradeoffs.
+};
+
+% Group labels
+\node[
+    group,
+    fit=(gaia)(aiops),
+    label={[font=\bfseries]above:Primary multi-level evaluations}
+] (primarygroup) {};
+
+\node[
+    group,
+    fit=(host)(agent)(modern),
+    label={[font=\bfseries]above:Bounded supporting evidence}
+] (supportgroup) {};
+
+% Landing points on the claim box
+\coordinate (claimA) at ($(claim.north west)!0.12!(claim.north east)$);
+\coordinate (claimB) at ($(claim.north west)!0.32!(claim.north east)$);
+\coordinate (claimC) at ($(claim.north west)!0.50!(claim.north east)$);
+\coordinate (claimD) at ($(claim.north west)!0.68!(claim.north east)$);
+\coordinate (claimE) at ($(claim.north west)!0.88!(claim.north east)$);
+
+% Auxiliary routing points for the two primary arrows
+\coordinate (leftRoute)  at ($(supportgroup.west)+(-0.25cm,0)$);
+\coordinate (rightRoute) at ($(supportgroup.east)+(0.25cm,0)$);
+
+\coordinate (claimAup) at ($(claimA)+(0,0.35cm)$);
+\coordinate (claimEup) at ($(claimE)+(0,0.35cm)$);
+
+% Primary arrows, routed outside the supporting boxes
+\draw[arrow]
+    (gaia.south) -- ++(0,-0.20)
+    -| (leftRoute)
+    |- (claimAup)
+    -- (claimA);
+
+\draw[arrow]
+    (aiops.south) -- ++(0,-0.20)
+    -| (rightRoute)
+    |- (claimEup)
+    -- (claimE);
+
+% Supporting arrows, clean direct routes to the claim
+\draw[arrow] (host.south) -- ++(0,-0.35) -| (claimB);
+\draw[arrow] (agent.south) -- (claimC);
+\draw[arrow] (modern.south) -- ++(0,-0.35) -| (claimD);
+
+\end{tikzpicture}
+\caption{Evidence structure for the paper. GAIA and Aiops-Dataset provide the primary multi-level evaluations, while host-level KPI, AgentTelemetry, and modern-method analyses provide bounded supporting evidence for the central escalation-depth claim.}
+\label{fig:evidence_map}
+\end{figure*}
+
+
+
+
+\begin{table*}[!htbp]
+\centering
+\caption{Dataset and telemetry-level mapping. Level mappings are retrospective evaluation approximations over available artifacts, not deployed controllers.}
+\label{tab:level_mapping}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{p{0.10\textwidth}p{0.10\textwidth}YYYYY}
+\toprule
+Setting & Unit & L1 & L2 & L3 & L4 & Limitation \\
+\midrule
+GAIA & service-minute & Minimal service signals & Light suspicious enrichment & Targeted diagnostic scope & Bounded broad capture & Retrospective levels \\
+Aiops & component-minute & Service metrics & Log/trace metadata & Targeted trace aggregates & Broad multimodal aggregates & L4 is not literal full capture \\
+Host KPI & node-minute & Node KPIs & Pressure signals & Fault-aware host scope & High-sensitivity host trigger & Supporting use-case \\
+AgentTelemetry & span/run & Basic span status & Generic telemetry & Agent-specific spans & Full-capture condition & Mock/onset sensitive \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\section{Experimental Settings}
+
+\rev{\Cref{fig:evidence_map} summarizes the evidence structure, \cref{tab:level_mapping} maps the four-level formulation onto each evaluated setting, and \cref{tab:protocol} reports the protocol details for the two primary evaluations. GAIA and Aiops-Dataset are the primary multi-level evaluations. Host-level KPI telemetry, AgentTelemetry, and modern-method results are supporting evidence used to bound generality.}
+
+\subsection{Experimental Protocol}
+
+The primary experiments follow the same evaluation logic even though the datasets expose different telemetry artifacts. For each setting, we define a case-level fault onset, construct ordered decision units, apply policy triggers over those units, and then compute whether the policy reached Level $\geq$2, Level $\geq$3, or Level $\geq$4 within the early window. This makes the results comparable at the level of the escalation question, while still preserving dataset-specific cost units.
+
+Policy selection is separated from evaluation. Candidate triggers and policies are selected using training/tuning partitions and then evaluated on held-out cases or split rotations, depending on the artifact. GAIA uses split rotations to test whether the selected policy behavior is stable rather than dependent on one partition. Aiops similarly reports robustness across rotations and uses the corrected decision-time-safe multimodal artifact for the multi-level extension. The goal is not to tune a single threshold until it fits one test split; it is to compare policy families under a repeatable evaluation protocol.
+
+For each primary setting, the binary comparator is intentionally strong. It is not a naive threshold chosen to make multi-level look favorable. It is a global Pareto policy that escalates directly to Level 4. This matters because the paper's main claim is not that binary escalation is weak. In several metrics, binary escalation is stronger, especially for Level $\geq$4 early-hit. The research question is whether multi-level control reveals a useful alternative operating point when broad capture is expensive.
+
+\begin{table*}[!htbp]
+\centering
+\caption{\rev{Primary evaluation protocol. Costs are compared within each setting because GAIA and Aiops expose different telemetry artifacts.}}
+\label{tab:protocol}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\renewcommand{\arraystretch}{1.15}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{tabularx}{\textwidth}{
+L{0.11\textwidth}
+L{0.13\textwidth}
+L{0.18\textwidth}
+L{0.13\textwidth}
+L{0.16\textwidth}
+>{\raggedright\arraybackslash}X
+}
+\toprule
+\rev{Setting} &
+\rev{Unit} &
+\rev{Cases / clean periods} &
+\rev{Early window} &
+\rev{Split} &
+\rev{Selection / cost model} \\
+\midrule
+\rev{GAIA} &
+\rev{Service-minute} &
+\rev{294 eval cases per split; 994 selected cases; 223,639 clean service-minutes.} &
+\rev{1 min after fault start.} &
+\rev{Three interleaved train/tune/eval rotations.} &
+\rev{Global, sensitivity-first, cost-aware, Pareto, and fault-aware policies tuned on the tune split. Primary comparator: \texttt{binary\_global\_pareto}; main multi-level policy: \texttt{multilevel\_pareto}. Cost sensitivity: L2/L3/L4 = 1/3/10, 1/5/20, 1/10/50.} \\
+\midrule
+\rev{Aiops-Dataset} &
+\rev{Service/component-minute} &
+\rev{161 service/pod cases; 69,397 clean component-minutes. Offset-0 split: 64/53/44 train/tune/eval.} &
+\rev{60 s primary; 300 s fault policy window.} &
+\rev{Stratified train/tune/eval rotations with offsets 0/1/2.} &
+\rev{q1/q2/q3 thresholds, persistence, L2/L3/L4 windows, and global/modality-aware routes tuned on the tune split. Primary comparator: \texttt{aiops\_binary\_global\_pareto}; main multi-level policy: \texttt{aiops\_multilevel\_pareto}; modality-aware is a cost comparator. Cost sensitivity: L2/L3/L4 = 1/3/10, 1/5/20, 1/10/50.} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+
+
+
+
+\subsection{GAIA Distributed Microservice Setting}
+
+GAIA is used as the distributed microservice setting~\cite{gaia2021}. The unit of analysis is a service-minute. Level 1 corresponds to minimal service-level suspiciousness signals. Levels 2--4 are reconstructed as retrospective evaluation approximations using service-minute evidence, targeted service/time scopes, and telemetry cost proxies.
+
+The GAIA comparison uses split rotations to evaluate robustness. The main binary baseline is \texttt{binary\_global\_pareto}, which escalates directly to Level 4. The main multi-level policy is \texttt{multilevel\_pareto}, which can enter Level 2 suspicious mode before diagnostic or broad capture. A level-separated analysis is required because a single early-hit metric would conflate early suspicious escalation with early full capture; we therefore report Level $\geq$2, Level $\geq$3, and Level $\geq$4 separately.
+
+\subsection{Aiops-Dataset Service-Level/Multimodal Setting}
+
+Aiops-Dataset is used as the service-level multimodal setting. The unit of analysis is a component-minute. Level 1 corresponds to service metrics. Level 2 uses lightweight log/trace metadata such as counts and error summaries. Level 3 uses targeted trace aggregate evidence. Level 4 represents bounded broad multimodal aggregate capture across available components at selected timestamps.
+
+Aiops is intentionally not treated as a simple confirmation of GAIA. Earlier service-level analysis showed that raw logs and traces can be highly sensitive but nearly always-on. The multi-level extension therefore tests whether metadata and diagnostic gates can reduce broad multimodal capture. The resulting Aiops evidence is a mixed tradeoff: large cost reduction with lower early evidence.
+
+\subsection{Supporting Evidence}
+
+The host-level KPI analysis uses Aiops node-level KPI telemetry. It shows that global high-sensitivity host policies can catch nearly everything but at high clean-trigger burden, while context-aware host control gives a lower-cost tradeoff. This is host KPI telemetry, not kernel, eBPF, or syscall tracing.
+
+The AgentTelemetry analysis is a bounded mock-only agentic use-case. It compares generic telemetry conditions with full agent-specific capture and shows that planning, reasoning, and memory evidence can be visible only in richer agent spans. The result supports the telemetry-visibility argument but remains onset-sensitive and is not a full agent benchmark.
+
+The modern-method suite is a bounded Aiops analysis including sequence and reconstruction-style methods. The LSTM sequence method is the strongest modern candidate, but the suite does not dominate the classical/multimodal frontier. We therefore treat modern methods as frontier/context evidence rather than as a replacement for explicit escalation control.
+
+\subsection{Scope Boundaries}
+
+All level mappings are retrospective approximations over available artifacts. We do not claim a deployed online controller, direct runtime-overhead measurement, or universal superiority of multi-level control. The contribution is an evaluation framework and empirical evidence that escalation depth changes the effectiveness-cost frontier across settings.
+
+The supporting analyses are included to avoid over-specializing the paper to one microservice dataset. However, they are deliberately not promoted to the same status as GAIA and Aiops. Host KPI telemetry, AgentTelemetry, and modern methods answer narrower questions about scope, visibility, and detector behavior. This distinction keeps the paper's empirical center clear: the completed multi-level comparisons are GAIA and Aiops, while the supporting analyses show why the same escalation-depth issue matters beyond those two experiments.
+
+\section{RQ1--RQ2: Binary Versus Multi-Level Escalation}
+
+\subsection{GAIA}
+
+GAIA shows the benefit and the cost of separating suspicion from full capture. \Cref{tab:main_summary,fig:gaia_main} compare the binary global Pareto policy with the multi-level Pareto policy. The binary policy reaches Level 4 directly, so its Level $\geq$2, Level $\geq$3, and Level $\geq$4 early-hit rates are identical at 0.824 on average across split rotations. The multi-level policy reaches Level $\geq$2 suspicious escalation earlier, with average early-hit 0.975, but its Level $\geq$3 diagnostic early-hit is 0.596 and its Level $\geq$4 full-capture early-hit is 0.433.
+
+This separation is the point of the multi-level view. If we measured only Level $\geq$2, GAIA would appear to be a simple improvement. If we measured only Level $\geq$4, binary escalation would appear stronger. The corrected interpretation is that multi-level control shifts telemetry spending downward: it preserves early low-cost suspicious evidence while delaying or avoiding expensive full capture.
+
+\rev{The cost side supports the same interpretation. The binary policy spends 129,595 Level 4 service-minutes, while the multi-level policy spends 56,210, avoiding 73,385 Level 4 service-minutes. Clean weighted cost drops from 1,005,894 to 591,069 relative to the main binary global comparator. However, this reduction does not mean all burden disappears: multi-level control spends additional time in Levels 2 and 3.}
+
+\begin{table*}[!htbp]
+\centering
+\caption{\rev{Main binary versus multi-level summary. GAIA L4 burden is service-minutes; Aiops L4 burden is component-minutes. Clean weighted cost uses the primary level-cost proxy within each setting.}}
+\label{tab:main_summary}
+\scriptsize
+\begin{tabular}{llccccc}
+\toprule
+Setting & Policy & L$\geq$2 early & L$\geq$3 early & L$\geq$4 early & L4 burden & Clean weighted cost \\
+\midrule
+\rev{GAIA} & \rev{Binary} & \rev{0.824} & \rev{0.824} & \rev{0.824} & \rev{129,595} & \rev{1,005,894} \\
+\rev{GAIA} & \rev{Multi-level} & \rev{0.975} & \rev{0.596} & \rev{0.433} & \rev{56,210} & \rev{591,069} \\
+\rev{Aiops} & \rev{Binary} & \rev{0.692} & \rev{0.692} & \rev{0.692} & \rev{32,670} & \rev{289,923} \\
+\rev{Aiops} & \rev{Multi-level} & \rev{0.410} & \rev{0.195} & \rev{0.184} & \rev{5,244} & \rev{50,886} \\
+\rev{Aiops} & \rev{Modality-aware} & \rev{0.398} & \rev{0.164} & \rev{0.159} & \rev{4,231} & \rev{41,521} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+\begin{table*}[!htbp]
+\centering
+\caption{\rev{Matched Level 4 comparisons. Matched budget compares each multi-level policy with the nearest binary policy by Level 4 burden. Positive early-hit deltas favor the multi-level policy; negative clean-cost deltas mean the multi-level policy is cheaper.}}
+\label{tab:matched}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{llrrrrrr}
+\toprule
+\rev{Setting} &
+\rev{Comparison} &
+\rev{$\Delta$ L$\geq$2 early} &
+\rev{$\Delta$ L$\geq$4 early} &
+\rev{$\Delta$ L4 burden} &
+\rev{$\Delta$ clean cost} &
+\rev{Splits} &
+\rev{Main reading} \\
+\midrule
+\rev{GAIA} &
+\rev{ML Pareto vs binary cost-aware} &
+\rev{+0.542} &
+\rev{0.000} &
+\rev{0} &
+\rev{+169,122} &
+\rev{3} &
+\rev{More low-level warning} \\
+
+\rev{GAIA} &
+\rev{ML global-threshold vs binary cost-aware} &
+\rev{+0.559} &
+\rev{0.000} &
+\rev{0} &
+\rev{+202,822} &
+\rev{3} &
+\rev{More low-level warning} \\
+
+\rev{Aiops} &
+\rev{ML Pareto vs binary global} &
+\rev{-0.283} &
+\rev{-0.508} &
+\rev{-27,426} &
+\rev{-239,037} &
+\rev{3} &
+\rev{Cheaper, lower evidence} \\
+
+\rev{Aiops} &
+\rev{Modality-aware vs binary global} &
+\rev{-0.294} &
+\rev{-0.533} &
+\rev{-28,439} &
+\rev{-248,402} &
+\rev{3} &
+\rev{Cheapest, lowest evidence} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\rev{\Cref{tab:matched} answers the matched-comparison concern. In GAIA, the multi-level policies match the nearest cost-aware binary policy on Level 4 burden and Level $\geq$4 early-hit, while providing substantially higher Level $\geq$2 early warning. In Aiops, the matched comparisons remain a tradeoff: the multi-level and modality-aware policies are much cheaper, but they lose early evidence at both Level $\geq$2 and Level $\geq$4.}
+
+
+
+
+
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig3_gaia_binary_vs_multilevel.pdf}
+\caption{GAIA shows earlier low-level suspicious escalation and lower Level 4 burden, but lower early full-capture coverage.}
+\label{fig:gaia_main}
+\end{figure*}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\subsection{Aiops-Dataset}
+
+Aiops-Dataset shows a different frontier. \Cref{fig:aiops_main} summarizes this comparison. Here, the binary global Pareto policy reaches Level $\geq$2, Level $\geq$3, and Level $\geq$4 early-hit of 0.692. The multi-level Pareto policy reduces Level 4 component-minutes from 32,670 to 5,244 and reduces clean weighted excess cost from 289,923 to 50,886. This is an 83.9\% reduction in Level 4 component-minutes and an 82.4\% reduction in clean weighted excess cost relative to the binary comparator.
+
+The effectiveness cost is large. The multi-level Pareto policy lowers Level $\geq$2 early-hit to 0.410 and Level $\geq$4 early-hit to 0.184. The modality-aware multi-level policy reduces cost further, with 4,231 Level 4 component-minutes and clean weighted cost of 41,521, but it also has lower early-hit than the main multi-level Pareto policy. For this reason, modality-aware control is useful as a cost-saving comparator, but not the main paper-facing policy.
+
+\rev{Aiops therefore does not confirm the GAIA pattern. It complements it. In this multimodal setting, the intermediate gates limit broad capture aggressively, but they also suppress or delay escalation for many incidents. \Cref{tab:matched} makes this point under matched comparisons: the Aiops multi-level policies are much cheaper than the nearest binary comparator, but they also lose Level $\geq$2 and Level $\geq$4 early-hit. The result is still valuable because it shows what the multi-level framework is designed to reveal: gradual escalation is not automatically better; it exposes a tunable frontier between early evidence and telemetry cost.}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig4_aiops_binary_vs_multilevel.pdf}
+\caption{Aiops-Dataset shows strong broad-capture cost reduction, but lower early evidence relative to binary high-sensitivity escalation.}
+\label{fig:aiops_main}
+\end{figure*}
+
+\subsection{Many-Policy Effectiveness-Cost Frontier}
+
+\rev{Taken together, GAIA and Aiops show why binary adaptive tracing is too coarse. \Cref{fig:frontier} plots many policy operating points, not only the selected bars: binary policies, multi-level policies, and the Aiops modality-aware policy. The x-axis is normalized clean weighted cost within each setting, and the y-axis is Level $\geq$4 early-hit. This view directly answers whether multi-level tracing provides useful operating points rather than merely tracing less.}
+
+\rev{The frontier is mixed. Binary policies dominate when the objective is early Level 4 capture. Multi-level and modality-aware policies provide lower-cost operating points, but often trade away Level $\geq$4 early-hit. GAIA contains a useful low-level-warning operating point, especially under the matched-budget comparison in \cref{tab:matched}. Aiops contains much stronger cost-reduction operating points, but with larger early-hit loss. The cross-setting result is therefore not a ranking of policies. It is evidence that escalation depth must be reported explicitly. A binary policy may be preferable when early full-capture coverage is the priority. A multi-level policy may be preferable when high-cost capture must be limited and early low-level suspicion is sufficient to guide later action. The right design depends on the setting, modality, and cost model.}
+
+\begin{figure*}[!htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig5_policy_pareto_frontier.pdf}
+\caption{\rev{Many-policy effectiveness-cost frontier. Each panel averages policies across split rotations under the primary cost scheme. Binary policies offer higher Level $\geq$4 early-hit at higher clean weighted cost; multi-level and modality-aware policies expose lower-cost operating points that may trade away full-capture coverage.}}
+\label{fig:frontier}
+\end{figure*}
+
+\section{RQ3: What Explains the Tradeoffs?}
+
+The main mechanism is burden shifting. Multi-level policies do not simply remove telemetry cost; they redistribute it across levels. In GAIA, the multi-level Pareto policy reduces Level 4 service-minutes from 129,595 to 56,210. In Aiops, the same comparison reduces Level 4 component-minutes from 32,670 to 5,244. \Cref{fig:l4_shift} normalizes this reduction within each setting and shows that both datasets avoid a large fraction of high-cost capture.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/fig6_l4_burden_shift.pdf}
+\caption{Normalized Level 4 burden shift. Multi-level policies avoid substantial high-cost capture in both primary settings, but the effectiveness consequences differ.}
+\label{fig:l4_shift}
+\end{figure}
+
+\rev{The consequence of this shift differs by dataset. In GAIA, Level 2 suspicious escalation remains highly sensitive, so the multi-level policy keeps an early warning signal even while reducing Level 4 capture. In Aiops, the metadata and diagnostic gates are more restrictive: they reduce broad capture, but many fault cases never reach the higher levels early enough. We therefore evaluate Level 3 explicitly rather than assuming it is always useful.}
+
+\begin{table*}[!htbp]
+\centering
+\caption{\rev{Level 3 ablation summary. Removing Level 3 changes the meaning of Level $\geq$3 escalation, so the table should be read as an ablation of the escalation structure rather than as a universal policy recommendation.}}
+\label{tab:l3_ablation}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{llrrrrr}
+\toprule
+\rev{Setting} & \rev{Policy} & \rev{L$\geq$2 early} & \rev{L$\geq$3 early} & \rev{L$\geq$4 early} & \rev{L4 burden} & \rev{Clean weighted cost} \\
+\midrule
+\rev{GAIA} & \rev{\texttt{multilevel\_pareto}} & \rev{0.975} & \rev{0.596} & \rev{0.433} & \rev{56,210} & \rev{591,069} \\
+\rev{GAIA} & \rev{no Level 2} & \rev{0.596} & \rev{0.596} & \rev{0.433} & \rev{56,210} & \rev{512,259} \\
+\rev{GAIA} & \rev{no Level 3} & \rev{0.973} & \rev{0.433} & \rev{0.433} & \rev{56,210} & \rev{516,779} \\
+\rev{Aiops} & \rev{modality-aware} & \rev{0.398} & \rev{0.164} & \rev{0.159} & \rev{4,231} & \rev{41,521} \\
+\rev{Aiops} & \rev{no Level 2} & \rev{0.475} & \rev{0.475} & \rev{0.415} & \rev{12,373} & \rev{117,447} \\
+\rev{Aiops} & \rev{no Level 3} & \rev{0.414} & \rev{0.188} & \rev{0.188} & \rev{6,738} & \rev{61,330} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\rev{\Cref{tab:l3_ablation} shows that Level 3 is setting-dependent. In GAIA, removing Level 3 collapses Level $\geq$3 early-hit to the Level 4 value while preserving high Level $\geq$2 warning. In Aiops, removing Level 3 raises Level $\geq$4 early-hit slightly, but also increases Level 4 burden and clean weighted cost. This is not evidence that Level 3 is universally good or bad. It shows that the intermediate diagnostic level must be evaluated as part of the policy design.}
+
+This mechanism explains why a single metric would be misleading. Level $\geq$2 early-hit measures early suspicion, Level $\geq$3 early-hit measures targeted diagnostic escalation, and Level $\geq$4 early-hit measures expensive broad capture. A policy can improve one while worsening another. The paper's methodological contribution is to make those differences visible rather than collapse them into one success rate.
+
+The earlier Aiops multimodal result helps explain why this matters. Raw log-only and trace-only triggers were highly sensitive, with mean early-hit around 0.969, but their clean-trigger burden was near always-on. The multi-level Aiops result can be read as a response to that problem: it uses metadata and targeted gates to prevent broad capture from becoming continuous, but this cost control comes at the price of missed or late evidence.
+
+\begin{table*}[!htbp]
+\centering
+\caption{\rev{Cost-weight sensitivity. Clean-cost reduction is computed against the main binary global comparator under alternative L2/L3/L4 excess-cost weights. Level $\geq$4 early-hit deltas are unchanged because the policies are fixed; only the proxy cost weights change.}}
+\label{tab:cost_sensitivity}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{
+>{\raggedright\arraybackslash}p{0.10\textwidth}
+>{\raggedright\arraybackslash}p{0.22\textwidth}
+>{\centering\arraybackslash}p{0.08\textwidth}
+>{\centering\arraybackslash}p{0.08\textwidth}
+>{\centering\arraybackslash}p{0.08\textwidth}
+>{\centering\arraybackslash}p{0.13\textwidth}
+>{\raggedright\arraybackslash}X
+}
+\toprule
+\rev{Setting} &
+\rev{Policy} &
+\rev{1/3/10} &
+\rev{1/5/20} &
+\rev{1/10/50} &
+\rev{$\Delta$ L$\geq$4 early} &
+\rev{Reading} \\
+\midrule
+\rev{GAIA} &
+\rev{ML Pareto} &
+\rev{44.9\%} &
+\rev{49.5\%} &
+\rev{52.6\%} &
+\rev{-0.391} &
+\rev{Lower clean cost; lower early full-capture coverage.} \\
+
+\rev{Aiops} &
+\rev{ML Pareto} &
+\rev{82.8\%} &
+\rev{83.3\%} &
+\rev{83.6\%} &
+\rev{-0.508} &
+\rev{Large cost reduction; early evidence loss remains.} \\
+
+\rev{Aiops} &
+\rev{Modality-aware} &
+\rev{86.0\%} &
+\rev{86.4\%} &
+\rev{86.7\%} &
+\rev{-0.533} &
+\rev{Strongest cost reduction; strongest L4 early-hit loss.} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+
+
+\rev{\Cref{tab:cost_sensitivity} addresses the cost-proxy threat directly. The exact clean-cost reduction changes with the assumed L2/L3/L4 weights, but the qualitative conclusion does not: multi-level policies reduce clean proxy cost compared with the main binary global comparator, while also lowering Level $\geq$4 early-hit. This is why the paper reports the result as a tradeoff rather than as a dominance claim.}
+
+\section{RQ4--RQ5: Scope and Supporting Evidence}
+
+\rev{The primary evidence in this paper is GAIA and Aiops-Dataset. We keep the remaining analyses short because they support scope rather than drive the main claim.}
+
+\rev{\textbf{Host-level KPI telemetry.} The host-level use-case evaluates Aiops node-level KPI telemetry, not kernel, eBPF, or syscall tracing. It shows the same sensitivity-cost pattern at a different system level: the global Pareto host policy achieves early-hit 1.000 with clean-trigger burden 8199.20 per 10k clean node-minutes, while a fault-aware host policy lowers early-hit to 0.950 but reduces clean-trigger burden to 2464.88. This supports the broader point that telemetry control depends on context and cost, while preserving the boundary that this is host KPI evidence only.}
+
+\rev{\textbf{Agentic telemetry visibility.} The AgentTelemetry use-case is a bounded mock-only analysis. Across 480 runs, vanilla OTel and OTel GenAI each achieved early-hit/hit of 0.500/0.500, while full capture achieved 0.583/0.917 and exposed planning, reasoning, and memory fields missed by generic telemetry. The onset audit shows that injector-event onset is conservative; first-fault-attribute onset raises full-capture all-fault early-hit to 0.917. We therefore treat AgentTelemetry as visibility evidence with onset limitations, not as a full agent benchmark or a controller win.}
+
+\rev{\textbf{Modern learned methods.} The bounded modern-method suite evaluates whether sequence and reconstruction triggers remove the need for explicit escalation control. They do not. The strongest modern candidate is an LSTM trigger with early-hit 0.523, hit 0.682, and clean-trigger burden 816.46 per 10k clean rows. It is a useful lower-burden frontier point, but it does not dominate the strongest classical/multimodal candidates or eliminate the need to decide which telemetry level should be activated.}
+
+\rev{Overall, the supporting evidence broadens the paper without changing its center. Host KPI, AgentTelemetry, and modern methods all point to the same design lesson: the value of telemetry depends on what it can observe, how much it costs, and which level of escalation it triggers.}
+
+\section{Discussion}
+
+\rev{The main lesson is that adaptive tracing systems should expose escalation depth and cost controls rather than hiding them behind a binary trigger. Binary escalation is attractive because it produces a simple operational rule: remain minimal until suspicious, then collect rich telemetry. Our results show why that rule is incomplete. Pareto frontiers, matched comparisons, Level 3 ablations, and cost-weight sensitivity all point to the same conclusion: early suspicion, targeted diagnosis, and broad capture are different outcomes with different costs. A policy can improve one while worsening another.}
+
+\subsection{Multi-Level Tracing Is a Control Surface}
+
+\rev{The strongest positive evidence comes from GAIA. Multi-level Pareto control enters Level $\geq$2 much earlier than the binary global comparator and avoids a large amount of Level 4 capture. The matched-budget comparison is especially important: against the cost-aware binary policy, multi-level Pareto keeps the same Level 4 budget and Level $\geq$4 early-hit while increasing Level $\geq$2 early-hit. However, against the main binary global comparator, the same multi-level policy has lower Level $\geq$3 and Level $\geq$4 early-hit. This is not a contradiction; it is the tradeoff that the level-aware formulation is meant to reveal.}
+
+\rev{Aiops gives the complementary lesson. The multi-level policies reduce broad multimodal capture aggressively, and this remains true under alternative cost weights, but at a substantial effectiveness cost. This prevents an over-broad conclusion from the GAIA result. Multi-level control is not automatically better than binary escalation. It is a way to make the choice explicit: should the system prioritize early full-capture evidence, or should it conserve expensive capture and accept more missed or delayed higher-level evidence?}
+
+\subsection{What Should Be Optimized?}
+
+The answer depends on the operational objective. If the objective is to maximize early Level 4 evidence for every suspicious case, binary high-sensitivity escalation may be preferable. If the objective is to reduce broad capture while preserving an early warning signal, multi-level escalation can be preferable. If the objective is operator triage, Level 2 may be valuable even without immediate Level 4 capture. If the objective is automated root cause diagnosis, Level 3 or Level 4 may matter more.
+
+This suggests that future adaptive tracing systems should expose policy objectives rather than encode one fixed threshold. Operators may want a sensitivity-first mode during high-risk deployments, a cost-aware mode during normal operation, and a targeted mode when a fault type or component is known to be expensive to trace. The paper's framework provides the measurement vocabulary for those choices.
+
+\subsection{Design Guidance}
+
+The results suggest three design guidelines for adaptive tracing systems. First, controllers should report escalation depth explicitly. A dashboard or policy log that only says ``triggered'' hides whether the system entered light suspicious mode, targeted diagnostics, or broad capture. This distinction matters for both cost accounting and diagnosis readiness.
+
+Second, controllers should separate suspicion evidence from capture action. The signal that makes a service suspicious may be cheap and coarse, while the action taken in response may be expensive and specific. Treating the trigger and the action as the same object encourages binary thinking. A level-aware design allows a low-cost signal to start a cautious escalation and lets later evidence decide whether deeper capture is justified.
+
+Third, policies should be chosen against an explicit operating objective. During a risky deployment, the operator may accept high clean burden to preserve early Level 4 evidence. During normal operation, the same organization may prefer a policy that enters Level 2 early but reserves Level 4 for stronger evidence. In an agentic system, the objective may be visibility of planning or memory faults rather than trace volume alone. These choices cannot be represented by one global early-hit number.
+
+\subsection{Why Supporting Evidence Matters}
+
+The host, agentic, and modern-method analyses are not the empirical center of the paper, but they are important for scope. Host KPI telemetry shows that the sensitivity-cost tradeoff appears outside service-level microservice metrics. AgentTelemetry shows that the observability level also determines what failures are visible: generic telemetry can miss planning, reasoning, and memory signals that richer agent spans expose. The modern-method suite shows that learned sequence or reconstruction triggers can add useful frontier points, but they do not remove the need to decide how far telemetry should escalate.
+
+Together, these analyses support a restrained claim. We are not proposing one universal controller. We are arguing that adaptive tracing should be evaluated as a level-aware, context-dependent control problem. \Cref{tab:claim_boundaries} summarizes the accepted and rejected paper claims.
+
+\begin{table}[!htbp]
+\centering
+\caption{Claim boundaries.}
+\label{tab:claim_boundaries}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.32\linewidth}>{\raggedright\arraybackslash}p{0.16\linewidth}X}
+\toprule
+Claim & Status & Paper wording \\
+\midrule
+\rev{Level-aware evaluation exposes hidden tradeoffs} & \rev{Accepted} & \rev{Central claim} \\
+\rev{GAIA reaches earlier L$\geq$2 suspicion} & \rev{Accepted} & \rev{Qualify by lower L4 early-hit vs main binary comparator} \\
+\rev{GAIA matched-budget comparison is favorable for low-level warning} & \rev{Accepted} & \rev{Same L4 budget/early-hit as cost-aware binary, higher L$\geq$2 early-hit} \\
+\rev{Aiops reduces broad-capture cost} & \rev{Accepted} & \rev{Qualify by lower early-hit} \\
+\rev{Multi-level beats binary} & \rev{Rejected} & \rev{Do not claim} \\
+\rev{Aiops confirms GAIA} & \rev{Rejected} & \rev{Complementary mixed result} \\
+\rev{Cost reductions are measured production overhead} & \rev{Rejected} & \rev{Report as proxy-cost sensitivity} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Implications for Benchmarks}
+
+The paper also has a benchmark implication. Many datasets expose enough telemetry to evaluate final diagnosis, but not enough to evaluate adaptive escalation. For multi-level tracing, a benchmark needs ordered decision units, clean periods, fault onsets, modality-specific evidence, and enough metadata to approximate cost. It also needs clear semantics for what counts as a clean trigger, a suspicious escalation, a diagnostic escalation, and broad capture. Without those pieces, an evaluation can easily collapse back into binary anomaly detection or post-hoc root-cause ranking.
+
+This is why the artifact construction matters. GAIA and Aiops can support multi-level evaluation, but only through careful retrospective mappings. AgentTelemetry can support span-level visibility analysis, but onset semantics are subtle. These limitations are not only threats; they identify what future observability benchmarks should record if they want to support adaptive tracing research.
+
+\benchrev{\textbf{MLAT-Bench artifact.} We therefore package the reusable evaluation task as MLAT-Bench, a benchmark core for multi-level adaptive tracing. MLAT-Bench defines GAIA and Aiops-derived decision streams, four telemetry levels, train/tune/eval split rules, policy interfaces, baseline policies, proxy cost profiles, matched comparisons, grouped Pareto-front analysis, and submission validation. The artifact is a derived benchmark layer over existing telemetry datasets rather than a newly collected raw dataset. Its official benchmark-core profile is the strict causal protocol used for reusable policy evaluation; historical paper-result reproduction is documented separately as migration/reference material.}
+
+\section{Threats to Validity}
+
+\textbf{Construct validity.} The telemetry levels are reconstructed from available artifacts. They should be interpreted as retrospective evaluation approximations rather than a deployed four-level controller. Level 4 also has dataset-specific meaning: in GAIA it corresponds to high-cost service-minute capture, while in Aiops it is bounded broad multimodal aggregate capture, not literal production full tracing. We mitigate this threat by reporting level-specific metrics and by avoiding claims that Level 4 is identical across datasets.
+
+\textbf{Cost measurement.} \rev{The cost metrics are proxies. Service-minutes, component-minutes, clean-trigger burden, and weighted excess cost approximate telemetry burden, but they do not measure runtime overhead, storage cost, network traffic, or operator attention directly. We mitigate this threat by reporting sensitivity to alternative L2/L3/L4 cost weights in \cref{tab:cost_sensitivity}. The qualitative pattern is stable under those weights, but the results should still be read as evidence about relative escalation cost under reconstructed artifacts, not as direct production cost measurement.}
+
+\textbf{Dataset validity.} GAIA and Aiops-Dataset differ in schema, incident structure, modality coverage, and timestamp semantics. Aiops fault windows are evaluation policies because explicit fault end times are not available. The fact that GAIA and Aiops produce different frontiers is part of the paper's argument, but it also limits any single aggregate conclusion. The paper reports the datasets separately to avoid masking this heterogeneity.
+
+\textbf{Policy validity.} The binary and multi-level policies are evaluated over derived feature tables and retrospective splits. They do not include online deployment effects such as delayed export, instrumentation overhead, backpressure, operator intervention, or feedback loops from previous escalations. Multi-level policies also depend on the selected thresholds and cost weights. We use split rotations, Pareto selection, ablations, and explicit claim boundaries to reduce overfitting risk, but a deployed controller would require online validation.
+
+\textbf{Aiops artifact construction.} The Aiops multi-level experiment required a corrected decision-time-safe artifact because earlier enriched outputs were not suitable for reusable row-level multimodal simulation. The corrected artifact uses sequential scans and component-minute aggregation, but it remains an aggregate representation of logs and traces rather than a full raw multimodal replay.
+
+\textbf{Benchmark artifact scope.} \benchrev{MLAT-Bench is a benchmark core and evaluation toolkit, not a new raw telemetry collection. It does not redistribute raw third-party telemetry by default, and it separates strict benchmark-core evaluation from exact replay of historical paper-development scripts. This boundary avoids overstating artifact reproducibility: the benchmark supports reusable evaluation of new policies under a common protocol, while paper-specific legacy reproduction remains a separate artifact concern.}
+
+\textbf{Supporting evidence.} The host-level use-case is host KPI telemetry, not kernel, eBPF, or syscall tracing. The AgentTelemetry evaluation is bounded and mock-only; its onset audit shows that early-hit can depend on whether injector-event onset or first-fault-attribute onset is used. The modern-method suite is bounded to a small set of sequence/reconstruction and embedding-style methods. These analyses support scope and interpretation, but they are not primary multi-level evaluations.
+
+\textbf{External validity.} The results may not generalize to all microservice platforms, observability stacks, agent frameworks, or production workloads. The paper's main transferable contribution is the level-aware evaluation framework and the empirical demonstration that effectiveness-cost frontiers differ across settings.
+
+\section{Related Work}
+
+\subsection{Distributed Tracing and Observability}
+
+Distributed tracing systems such as Dapper and X-Trace established tracing as a way to follow requests across distributed components~\cite{dapper2010,xtrace2007}. Earlier work such as Magpie and Mystery Machine similarly used request-structured traces for performance understanding and workload analysis~\cite{barham2004usingmagpie,mysterymachine2014}. More recent observability surveys emphasize that modern diagnosis depends on traces, metrics, and logs, and that practitioners face practical limits in collecting and analyzing all telemetry continuously~\cite{soldani2021survey,li2022observabilitysurvey}.
+
+Our work builds on this foundation but studies an earlier control question: when suspicion appears, how far should telemetry escalate? Rather than treating tracing as either enabled or disabled, we separate lightweight suspicious evidence, targeted diagnostic evidence, and bounded broad capture.
+
+\subsection{Adaptive Tracing, Sampling, and Trace Reduction}
+
+Adaptive tracing and sampling systems reduce tracing overhead by filtering, sampling, or prioritizing trace data. Prior work has studied data-driven trace filtering, multi-level adaptive execution tracing, scalable trace sampling, retrospective edge-case tracing, streaming trace sampling, and cost-efficient trace collection~\cite{kouame2015filtering,khan2023adaptive,sifter2019,hindsight2023,tracemesh2024,mint2025}. These systems show that telemetry volume can be controlled, but they often optimize retention efficiency, performance-analysis utility, or edge-case capture rather than level-specific diagnosis readiness.
+
+The closest conceptual connection is multi-level adaptive tracing~\cite{khan2023adaptive}. Our paper differs by evaluating escalation depth empirically under fault-triggering settings and by separating Level $\geq$2, Level $\geq$3, and Level $\geq$4 outcomes. This lets us show that reducing full-capture burden can also reduce early full-capture coverage, a tradeoff that is hidden in binary trigger evaluations.
+
+\subsection{Microservice RCA and Multimodal AIOps}
+
+A large body of microservice RCA work assumes telemetry has already been collected and then ranks likely root causes from traces, metrics, logs, or multimodal evidence. Recent examples include benchmark and causal studies, metric-based insight extraction, trace-based localization, BARO, Eadro, CHASE, MRCA, Medicine, MicroHECL, and trace-based multidimensional localization~\cite{pham2025rcaeval,pham2024root,sieve2017,tracerca2021,microhecl2021,tracecontrast2024,pham2024baro,eadro2023,chase2024,mrca2024,medicine2024,panahandeh2024context}. This literature improves diagnosis from available evidence.
+
+Our work is complementary. We ask how much evidence should be collected before diagnosis, as suspicion develops. The Aiops results are especially relevant to multimodal AIOps: raw logs and traces can be highly sensitive but near always-on, while metadata and targeted gates can reduce broad capture at the cost of missed or delayed evidence. This shifts attention from diagnosis accuracy alone to the effectiveness-cost frontier of telemetry escalation.
+
+\subsection{Agent Observability}
+
+Agentic systems introduce telemetry needs that are not fully captured by generic spans or service metrics. Agent observability tools and proposals such as OpenTelemetry, LangSmith, Langfuse, OpenLLMetry, AgentOps, and AgentRx expose execution traces, tool calls, model calls, and failure trajectories for LLM agents~\cite{otel,langsmith,langfuse,openllmetry,agentops,agentrx}. These systems motivate the need to observe planning, reasoning, memory, tool use, and guardrail behavior.
+
+Our AgentTelemetry analysis is not a full agent benchmark. It is used to test the visibility side of the multi-level argument: richer agent-specific telemetry can expose failure signals that generic telemetry misses. This supports the broader claim that escalation level controls not only cost, but also what kinds of faults can be observed.
+
+\subsection{Learned Anomaly Detection and Modern Methods}
+
+Learned sequence, reconstruction, and embedding methods are natural candidates for suspiciousness detection. In this paper, the modern-method suite is intentionally bounded. The LSTM sequence trigger provides a useful lower-burden frontier point, but it does not dominate classical or multimodal alternatives. This result is consistent with the paper's central position: learned detectors may improve individual trigger points, but they still need an explicit escalation policy that decides what telemetry level should be activated.
+
+\section{Conclusion}
+
+\rev{This paper argues that binary adaptive tracing hides important effectiveness-cost tradeoffs. We formulated level-aware adaptive tracing as a four-level escalation problem and evaluated it using level-specific early-hit, matched-comparison, ablation, and cost-sensitivity analyses.}
+
+\rev{The results show why this reframing matters. In GAIA, multi-level control provides earlier low-level suspicious escalation and substantially reduces high-cost Level 4 capture relative to the main binary comparator, but lowers early diagnostic and full-capture coverage. A matched-budget GAIA comparison shows the more favorable case: the same Level 4 budget and Level $\geq$4 early-hit as a cost-aware binary policy, but much higher Level $\geq$2 early-hit. In Aiops-Dataset, multi-level policies reduce broad multimodal capture even more aggressively, but with a larger loss in early evidence. Supporting host, agentic, and modern-method analyses show that the same theme appears across telemetry levels, execution settings, and detector families: useful escalation depends on what the telemetry can observe and how much it costs.}
+
+\rev{The central conclusion is therefore not that multi-level escalation universally beats binary escalation. It is that binary evaluation hides the real design problem. Adaptive tracing systems should expose escalation depth, modality, context, and cost as first-class control decisions.} \benchrev{MLAT-Bench packages this evaluation problem as a reusable benchmark core so that future policies can be compared using the same level-aware metrics, cost profiles, matched comparisons, and frontier analyses.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

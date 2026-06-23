@@ -1,0 +1,36 @@
+schema_version: "0.1.0"
+description: >-
+  Relative telemetry-level cost profiles. These are proxy weights, not measured
+  production overhead. Comparisons are valid within a track.
+
+primary_profile: absolute_1_2_5_10
+
+profiles:
+  absolute_1_2_5_10:
+    semantics: absolute_level_weight
+    weights: {1: 1.0, 2: 2.0, 3: 5.0, 4: 10.0}
+    excess_weights: {1: 0.0, 2: 1.0, 3: 4.0, 4: 9.0}
+    role: primary
+
+  excess_1_3_10:
+    semantics: excess_over_always_on_level1
+    weights: {1: 0.0, 2: 1.0, 3: 3.0, 4: 10.0}
+    role: sensitivity
+
+  excess_1_5_20:
+    semantics: excess_over_always_on_level1
+    weights: {1: 0.0, 2: 1.0, 3: 5.0, 4: 20.0}
+    role: sensitivity
+
+  excess_1_10_50:
+    semantics: excess_over_always_on_level1
+    weights: {1: 0.0, 2: 1.0, 3: 10.0, 4: 50.0}
+    role: sensitivity
+
+reporting:
+  require_clean_cost: true
+  require_total_cost: true
+  require_level4_burden: true
+  require_track_volume_cost: true
+  forbid_cross_track_absolute_ranking: true
+

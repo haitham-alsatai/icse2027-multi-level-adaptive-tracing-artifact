@@ -1,0 +1,33 @@
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.tmp
+
+# Generated/private benchmark material
+local_artifacts/
+prepared_private/
+evaluator_private/
+private_actions/
+benchmark/local_artifacts/
+benchmark/prepared_private/
+benchmark/evaluator_private/
+benchmark/private_actions/
+benchmark/expected_results/private_actions/
+
+# Python packaging byproducts
+build/
+dist/
+*.egg-info/
+
+# LaTeX byproducts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc

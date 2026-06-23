@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/mlat-bench/policy-submission-v0.1.0.schema.json",
+  "title": "MLAT-Bench policy submission",
+  "type": "object",
+  "required": ["manifest", "actions"],
+  "additionalProperties": false,
+  "properties": {
+    "manifest": {"$ref": "#/$defs/manifest"},
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/action"}
+    }
+  },
+  "$defs": {
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "submission_schema_version",
+        "policy_id",
+        "policy_version",
+        "policy_family",
+        "track_id",
+        "profile_id",
+        "split_rotation",
+        "fit_regime",
+        "random_seeds"
+      ],
+      "properties": {
+        "submission_schema_version": {"const": "0.1.0"},
+        "policy_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+        "policy_version": {"type": "string", "minLength": 1},
+        "policy_family": {
+          "enum": ["binary", "multi_level", "multi_level_modality", "sanity", "oracle"]
+        },
+        "track_id": {"enum": ["gaia_microservice_v1", "aiops_multimodal_v1"]},
+        "profile_id": {"enum": ["strict_causal_v1", "paper_legacy_v1"]},
+        "split_rotation": {"type": "integer", "minimum": 0, "maximum": 2},
+        "fit_regime": {"enum": ["no_fit", "train_only", "causal_past_only"]},
+        "uses_external_data": {"type": "boolean", "default": false},
+        "external_data_description": {"type": ["string", "null"]},
+        "random_seeds": {
+          "type": "array",
+          "items": {"type": "integer"},
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "software_environment_hash": {"type": ["string", "null"]},
+        "fitted_parameter_hash": {"type": ["string", "null"]}
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "track_id",
+        "profile_id",
+        "split_rotation",
+        "entity_id",
+        "decision_index",
+        "timestamp_utc",
+        "requested_level"
+      ],
+      "properties": {
+        "track_id": {"enum": ["gaia_microservice_v1", "aiops_multimodal_v1"]},
+        "profile_id": {"enum": ["strict_causal_v1", "paper_legacy_v1"]},
+        "split_rotation": {"type": "integer", "minimum": 0, "maximum": 2},
+        "entity_id": {"type": "string", "minLength": 1},
+        "decision_index": {"type": "integer", "minimum": 0},
+        "timestamp_utc": {"type": "integer", "minimum": 0},
+        "requested_level": {"type": "integer", "minimum": 1, "maximum": 4},
+        "modality_route": {"enum": ["none", "log", "trace", "both"]},
+        "policy_score": {"type": ["number", "null"]},
+        "reason_code": {
+          "enum": [
+            "none",
+            "suspicion",
+            "persistence",
+            "diagnostic_confirmation",
+            "cost_limit",
+            "window_expired",
+            "cooldown",
+            "reset"
+          ]
+        },
+        "state_token": {"type": ["string", "null"], "maxLength": 256}
+      }
+    }
+  }
+}
+

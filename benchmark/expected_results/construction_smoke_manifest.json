@@ -1,0 +1,93 @@
+[
+  {
+    "action_rows": 259528,
+    "eval_cases": 294,
+    "feature_rows": 259528,
+    "policy_id": "always_l1",
+    "track_id": "gaia_microservice_v1"
+  },
+  {
+    "action_rows": 259528,
+    "eval_cases": 294,
+    "feature_rows": 259528,
+    "policy_id": "always_l4",
+    "track_id": "gaia_microservice_v1"
+  },
+  {
+    "action_rows": 259528,
+    "eval_cases": 294,
+    "feature_rows": 259528,
+    "policy_id": "binary_global_q95",
+    "track_id": "gaia_microservice_v1"
+  },
+  {
+    "action_rows": 259528,
+    "eval_cases": 294,
+    "feature_rows": 259528,
+    "policy_id": "multilevel_global_q95",
+    "track_id": "gaia_microservice_v1"
+  },
+  {
+    "action_rows": 259528,
+    "eval_cases": 294,
+    "feature_rows": 259528,
+    "policy_id": "multilevel_no_l2_q95",
+    "track_id": "gaia_microservice_v1"
+  },
+  {
+    "action_rows": 259528,
+    "eval_cases": 294,
+    "feature_rows": 259528,
+    "policy_id": "multilevel_no_l3_q95",
+    "track_id": "gaia_microservice_v1"
+  },
+  {
+    "action_rows": 70183,
+    "eval_cases": 47,
+    "feature_rows": 70183,
+    "policy_id": "always_l1",
+    "track_id": "aiops_multimodal_v1"
+  },
+  {
+    "action_rows": 70183,
+    "eval_cases": 47,
+    "feature_rows": 70183,
+    "policy_id": "always_l4",
+    "track_id": "aiops_multimodal_v1"
+  },
+  {
+    "action_rows": 70183,
+    "eval_cases": 47,
+    "feature_rows": 70183,
+    "policy_id": "binary_global_q95",
+    "track_id": "aiops_multimodal_v1"
+  },
+  {
+    "action_rows": 70183,
+    "eval_cases": 47,
+    "feature_rows": 70183,
+    "policy_id": "multilevel_global_q95",
+    "track_id": "aiops_multimodal_v1"
+  },
+  {
+    "action_rows": 70183,
+    "eval_cases": 47,
+    "feature_rows": 70183,
+    "policy_id": "multilevel_no_l2_q95",
+    "track_id": "aiops_multimodal_v1"
+  },
+  {
+    "action_rows": 70183,
+    "eval_cases": 47,
+    "feature_rows": 70183,
+    "policy_id": "multilevel_no_l3_q95",
+    "track_id": "aiops_multimodal_v1"
+  },
+  {
+    "action_rows": 70183,
+    "eval_cases": 47,
+    "feature_rows": 70183,
+    "policy_id": "multilevel_modality_aware_q95",
+    "track_id": "aiops_multimodal_v1"
+  }
+]

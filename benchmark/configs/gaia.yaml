@@ -1,0 +1,35 @@
+track_id: gaia_microservice_v1
+schema_version: "0.1.0"
+entity: service
+decision_interval_seconds: 60
+release_mode: regenerable
+source:
+  repository: https://github.com/CloudWise-OpenSource/GAIA-DataSet
+  observed_commit: 238a9e24ae0b69e7e05dff112652a3fa62db88fd
+  redistribution: blocked_pending_license_clarification
+profiles:
+  primary: strict_causal_v1
+  compatibility: paper_legacy_v1
+early_deadline_seconds: 60
+incident_natural_key: [fault_type, entity_id, onset_timestamp_utc]
+deduplicate_before_split: true
+split_rotations: [0, 1, 2]
+levels:
+  1:
+    fields: [max_latency_ms, mean_latency_ms, error_rows]
+    meaning: lightweight_trace_derived_service_summary
+  2:
+    fields: [trace_rows, cpu, memory]
+    meaning: light_local_context
+  3:
+    fields: []
+    meaning: targeted_diagnostic_state_without_unique_v1_feature_family
+  4:
+    fields: []
+    meaning: bounded_broad_core_service_capture_approximation
+transition:
+  multi_level_max_upward_step: 1
+  action_effect_delay_units: 1
+  reset_on_gap: true
+oracle_only: [true_fault_aware]
+

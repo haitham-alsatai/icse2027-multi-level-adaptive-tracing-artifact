@@ -1,0 +1,9 @@
+name: mlat-bench
+channels:
+  - conda-forge
+dependencies:
+  - python>=3.11
+  - numpy>=1.26
+  - pandas>=2.1
+  - pytest>=8.0
+

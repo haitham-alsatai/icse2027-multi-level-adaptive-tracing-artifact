@@ -1,0 +1,6 @@
+numpy>=1.26
+pandas>=2.1
+jsonschema>=4.22
+pyyaml>=6.0
+psutil>=5.9
+pytest>=8.0

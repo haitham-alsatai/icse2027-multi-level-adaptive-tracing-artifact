@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+local_artifacts/
+prepared_private/
+evaluator_private/
+private_actions/
+*.tmp
+

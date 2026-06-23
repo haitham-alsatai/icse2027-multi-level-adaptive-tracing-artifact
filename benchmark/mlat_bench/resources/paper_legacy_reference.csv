@@ -1,0 +1,6 @@
+track_id,policy_id,early_hit_rate_l2,early_hit_rate_l3,early_hit_rate_l4,weighted_excess_cost,tolerance_rate,tolerance_cost
+gaia_microservice_v1,binary_global_pareto,0.8242630385,0.8242630385,0.8242630385,1166355,0.000001,1
+gaia_microservice_v1,multilevel_pareto,0.9750566893,0.5963718821,0.4331065760,709550,0.000001,1
+aiops_multimodal_v1,aiops_binary_global_pareto,0.6922616495,0.6922616495,0.6922616495,294033,0.000001,1
+aiops_multimodal_v1,aiops_multilevel_pareto,0.4096715981,0.1946558748,0.1842392081,52257,0.000001,1
+aiops_multimodal_v1,aiops_multilevel_modality_aware,0.3981739565,0.1642903087,0.1590819754,42663.6666667,0.000001,1
