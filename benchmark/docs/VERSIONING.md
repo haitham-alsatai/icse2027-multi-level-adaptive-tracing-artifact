@@ -73,8 +73,8 @@ Every release records:
 
 ## Proposed Lifecycle
 
-- `0.1.0-spec`: this Step 10B contract;
-- `0.2.0-dev`: Step 10C constructed package;
+- `0.1.0-spec`: initial benchmark contract;
+- `0.2.0-dev`: constructed development package;
 - `0.3.0-rc3`: benchmark-core release-scope candidate;
 - `0.9.0-rc1`: future full release candidate if paper reproduction and raw-source regeneration become release gates;
 - `1.0.0`: frozen paper benchmark after acceptance audit.

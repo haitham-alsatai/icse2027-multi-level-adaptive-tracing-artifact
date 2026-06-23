@@ -7,7 +7,7 @@
 - make `strict_causal_v1` the official benchmark-core profile;
 - demote `paper_legacy_v1` to optional migration/reference material;
 - document that paper-result reproduction is a separate artifact decision;
-- retain Step 10D.2 strict-core fixes, grouped Pareto, matched comparisons,
+- retain strict-core fixes, grouped Pareto, matched comparisons,
   packaging checks, and anonymous archive tooling.
 
 ## 0.2.0-dev - 2026-06-21
@@ -32,4 +32,4 @@
 - implement strict and paper-legacy profiles plus tolerance checking;
 - enforce policy submissions against the exact decision grid;
 - add deterministic anonymous-review release builder;
-- superseded by Step 10D.1 independent audit and Step 10D.2/10D.3 corrections.
+- superseded by the corrected strict-core release candidate.

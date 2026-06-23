@@ -33,7 +33,7 @@ This profile may differ from the strict benchmark core because earlier paper
 experiments used different artifact assumptions, same-unit evidence reuse, and
 paper-specific policy logic.
 
-Known status as of Step 10D.3:
+Known status for the release candidate:
 
 - `paper_legacy_v1` completes execution.
 - It does not currently reproduce all stored historical headline values.
@@ -49,4 +49,3 @@ In the paper, describe the artifact as:
 Avoid:
 
 > an exact replay package for all paper-development experiments.
-

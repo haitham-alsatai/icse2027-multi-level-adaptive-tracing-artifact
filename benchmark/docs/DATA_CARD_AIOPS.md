@@ -63,7 +63,7 @@ The accepted complete extraction:
 
 ## Mandatory v1 Protocol Correction
 
-Legacy Step 7B normalization and quantile thresholds use full-timeline distributions excluding only training fault windows. MLAT-Bench v1 prohibits this.
+Legacy paper-development normalization and quantile thresholds use full-timeline distributions excluding only training fault windows. MLAT-Bench v1 prohibits this.
 
 Strict baselines must use either:
 
@@ -112,4 +112,3 @@ Three grouped stratified rotations. Fit on train, select on tune, score on evalu
 - feature-level availability test;
 - state-machine transition test;
 - metric and baseline range validation.
-

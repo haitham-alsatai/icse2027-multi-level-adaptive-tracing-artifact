@@ -69,6 +69,18 @@ python -m pytest tests
 
 The packaged release candidate is also available in `release/`.
 
+## Scripts And Results
+
+The repository includes benchmark scripts, source-preparation references, tests,
+manifests, release hashes, and lightweight expected-result summaries. It does
+not commit large generated action traces or private prepared telemetry rows.
+
+See:
+
+- `docs/DATA_ACCESS_AND_REGENERATION.md`
+- `docs/RESULTS_SCOPE.md`
+- `docs/PAPER_REPRODUCTION.md`
+
 ## Manuscript Source
 
 The manuscript source and draft PDF are intentionally **not** included in this

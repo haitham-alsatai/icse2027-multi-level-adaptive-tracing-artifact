@@ -49,9 +49,9 @@ MLAT-Bench does not claim to be:
 
 ## Paper-Reproduction Boundary
 
-The paper's historical results were produced through earlier Step 6 and Step 7
-analysis scripts. The benchmark core provides a stricter reusable evaluation
-interface for new policies. These are related but not identical artifacts.
+The paper's historical results were produced through paper-specific analysis
+scripts. The benchmark core provides a stricter reusable evaluation interface
+for new policies. These are related but not identical artifacts.
 
 For review and release, the safe benchmark claim is:
 
@@ -71,4 +71,3 @@ researchers a task, schemas, metrics, baselines, split protocol, policy
 contract, and comparison tools for multi-level adaptive tracing. New methods can
 be evaluated against the same strict protocol without needing to rebuild the
 paper-development history.
-

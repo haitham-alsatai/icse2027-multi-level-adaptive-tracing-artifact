@@ -176,8 +176,8 @@ mlat-build-anonymous --output release
 
 ## Current Status
 
-The strict benchmark core has passed Step 10D.2 correction and final
-revalidation. Legacy paper-number reproduction remains separate from the
+The strict benchmark core has passed correction, revalidation, packaging, and
+release checks. Legacy paper-number reproduction remains separate from the
 benchmark-core release scope.
 
 See also:

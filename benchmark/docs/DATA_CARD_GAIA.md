@@ -15,17 +15,17 @@ Evaluate binary and multi-level telemetry-escalation policies over ordered servi
 ## Source and Provenance
 
 - upstream repository: `https://github.com/CloudWise-OpenSource/GAIA-DataSet`;
-- observed upstream commit during Step 10A: `238a9e24ae0b69e7e05dff112652a3fa62db88fd`;
+- observed upstream commit during artifact preparation: `238a9e24ae0b69e7e05dff112652a3fa62db88fd`;
 - license status: upstream `LICENSE` is GPL-2.0 while README says Apache-2.0;
 - direct redistribution remains disabled pending clarification.
 
-Local preparation inputs are trace service-minute aggregates, metric service-minute aggregates, and July run records. Step 10C must reconstruct these from official source inputs or verify a permitted local cache by hash.
+Local preparation inputs are trace service-minute aggregates, metric service-minute aggregates, and July run records. The preparation pipeline reconstructs these from official source inputs or verifies a permitted local cache by hash.
 
 ## Population
 
 - 10 selected services;
 - July 2021 decision stream;
-- 259,528 service-minute rows in the legacy Step 6C scope;
+- 259,528 service-minute rows in the legacy paper-development scope;
 - scoped fault types: `qr_expired`, `memory`, and `file_move`;
 - legacy metadata: 882 split records per rotation but 848 unique case IDs in split 0;
 - benchmark v1 deduplicates before applying the bounded per-fault case caps;

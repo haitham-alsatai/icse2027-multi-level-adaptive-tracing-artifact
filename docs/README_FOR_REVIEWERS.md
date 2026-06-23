@@ -1,6 +1,7 @@
 # MLAT-Bench Reviewer Artifact
 
-This folder contains the Step 10E benchmark-core release candidate for the ICSE 2027 multi-level adaptive tracing paper.
+This folder contains the MLAT-Bench benchmark-core release candidate for the
+ICSE 2027 multi-level adaptive tracing paper.
 
 ## What This Artifact Is
 
@@ -38,6 +39,8 @@ Exact historical paper-result reproduction is documented separately from the str
 - `MLAT_BENCH_README.md`: benchmark README copied from the package.
 - `RELEASE_SCOPE.md`: precise benchmark-core scope.
 - `PAPER_REPRODUCTION.md`: boundary between paper reproduction and benchmark-core evaluation.
+- `DATA_ACCESS_AND_REGENERATION.md`: data access and regeneration policy.
+- `RESULTS_SCOPE.md`: included and excluded result files.
 - `ARTIFACT_APPENDIX.md`: paper-facing artifact appendix text.
 - `artifact_hashes_2026-06-23.csv`: SHA-256 hashes for the archive and wheel.
 
@@ -60,4 +63,3 @@ On Linux/macOS, use `source .venv/bin/activate`.
 5. Use `mlat-run --help`, `mlat-prepare --help`, and `mlat-validate-submission --help` to inspect the benchmark commands.
 
 Raw GAIA and Aiops sources are not redistributed by default because of upstream licensing constraints. Source-preparation scripts are included.
-
